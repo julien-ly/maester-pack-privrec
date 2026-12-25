@@ -1,6 +1,6 @@
 # Privileged Access Reconciliation
 
-**PRIVREC 0.1.0** is a read-only Maester pack. Start with the inventory of who holds privileged access. Then compare each path with the access an independent reviewer approved. An activation through PIM can still go beyond that approval.
+**PRIVREC 0.1.1** is a read-only Maester pack. Start with the inventory of who holds privileged access. Then compare each path with the access an independent reviewer approved. An activation through PIM can still go beyond that approval.
 
 For example, a reviewer approved Owner on one resource group. The user activates Owner on the subscription. The two scopes differ. The subscription result is Failed only if you declared the reference complete for that subscription.
 

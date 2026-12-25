@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Add a banner for the pack index. The tests and their results are the same as in 0.1.0.
+
 ## 0.1.0
 
 First release. PRIVREC lists who holds privileged access in Microsoft Entra ID and Azure, then compares it with the

@@ -1,4 +1,4 @@
-# PRIVREC 0.1.0 · Review one subscription and the Azure root
+# PRIVREC 0.1.1 · Review one subscription and the Azure root
 
 For a first inventory or an Entra-only run, use the [quick start](../README.md#quick-start). This procedure checks the seven delegated Graph permissions and limits Azure collection to one subscription. A second, optional pass reviews the root separately. Neither pass changes the tenant.
 
