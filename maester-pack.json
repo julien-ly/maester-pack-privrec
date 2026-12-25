@@ -1,0 +1,108 @@
+{
+  "$schema": "https://maester.dev/schemas/maester-pack-1.0.json",
+  "Id": "julien-ly.privileged-access-reconciliation",
+  "Guid": "67ff1d43-9b63-484b-842d-8d900e597636",
+  "Name": "Privileged Access Reconciliation",
+  "Description": "Inventory Microsoft Entra and Azure role assignments, group membership and ownership. Compare each path with approved mandates at its original scope. Read-only.",
+  "Version": "0.1.0",
+  "Publisher": "julien-ly",
+  "License": "MIT",
+  "Homepage": "https://github.com/julien-ly/maester-pack-privrec",
+  "Support": "https://github.com/julien-ly/maester-pack-privrec/issues",
+  "SecurityContact": "https://github.com/julien-ly/maester-pack-privrec/security/advisories/new",
+  "Guide": "maester-pack.guide.json",
+  "RequiresMaester": ">=3.0",
+  "Code": "PRIVREC",
+  "Suites": [
+    "tests"
+  ],
+  "Helpers": [
+    "helpers"
+  ],
+  "Settings": {
+    "PRIVREC.MandateCsv": {
+      "Type": "string",
+      "Default": "",
+      "Sensitive": true,
+      "Description": "UTF-8 CSV text loaded by the operator. Supply CSV or Mandates, never both."
+    },
+    "PRIVREC.Mandates": {
+      "Type": "object[]",
+      "Default": [],
+      "Sensitive": true,
+      "Description": "Approved subject, right and scope records for the current review."
+    },
+    "PRIVREC.Coverage": {
+      "Type": "object[]",
+      "Default": [],
+      "Sensitive": true,
+      "Description": "Slices for which the source owner attests that the reference is complete."
+    },
+    "PRIVREC.AzureScopes": {
+      "Type": "string[]",
+      "Default": [],
+      "Description": "ARM scopes to read. The default includes visible subscriptions in the active tenant except Disabled and Deleted."
+    }
+  },
+  "Report": {
+    "Navigation": [
+      {
+        "Title": "Overview",
+        "View": "pack"
+      },
+      {
+        "Section": "Results",
+        "Items": [
+          {
+            "Title": "All results",
+            "Id": "results",
+            "View": "tests"
+          },
+          {
+            "Title": "Outside mandate",
+            "Id": "failed",
+            "View": "tests",
+            "Result": "Failed"
+          },
+          {
+            "Title": "Inventory and other skips",
+            "Id": "skipped",
+            "View": "tests",
+            "Result": "Skipped"
+          },
+          {
+            "Title": "By scope",
+            "Id": "scope",
+            "View": "tests",
+            "GroupBy": [
+              "Scope"
+            ]
+          }
+        ]
+      },
+      {
+        "Title": "Get started",
+        "Id": "start",
+        "View": "guide",
+        "Page": "start"
+      }
+    ]
+  },
+  "Uses": {
+    "Services": [
+      "Graph",
+      "Azure"
+    ],
+    "GraphScopes": [
+      "RoleManagement.Read.Directory",
+      "GroupMember.Read.All",
+      "PrivilegedAssignmentSchedule.Read.AzureADGroup",
+      "PrivilegedEligibilitySchedule.Read.AzureADGroup",
+      "User.ReadBasic.All",
+      "Application.Read.All"
+    ],
+    "TenantWrites": [],
+    "Network": [],
+    "Modules": []
+  }
+}

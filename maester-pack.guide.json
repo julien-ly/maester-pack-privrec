@@ -1,0 +1,63 @@
+{
+  "$schema": "https://maester.dev/schemas/maester-pack-guide-1.0.json",
+  "Summary": "Inventory privileged access in Microsoft Entra ID and Azure. Compare observed rights, scopes and holders against independently approved mandates. Without mandates, open What Maester found in each Skipped result.",
+  "Prerequisites": [
+    {
+      "Text": "Use PowerShell 7.4 or later and Maester 3.0.0 or later. Start in a private working folder with no active Azure context.",
+      "Command": "Install-Module Maester, Az.Accounts -Scope CurrentUser"
+    },
+    {
+      "Text": "Install the pack. Maester normally waits 72 hours before selecting a release. Check the release and the Low risk rating before confirming with PRIVREC.",
+      "Command": "Install-MtPack julien-ly/maester-pack-privrec"
+    }
+  ],
+  "Connect": {
+    "Steps": [
+      {
+        "Text": "Use Global Reader in Microsoft Entra ID and Reader on the Azure subscriptions. An administrator may need to approve these seven delegated read permissions. The six permissions in the manifest serve the pack. User.Read serves Maester.",
+        "Command": "$scopes = 'RoleManagement.Read.Directory', 'GroupMember.Read.All', 'Application.Read.All',\n    'PrivilegedAssignmentSchedule.Read.AzureADGroup', 'PrivilegedEligibilitySchedule.Read.AzureADGroup',\n    'User.ReadBasic.All', 'User.Read'"
+      },
+      {
+        "Text": "Replace the tenant ID and sign in to Microsoft Graph.",
+        "Command": "Connect-MgGraph -TenantId '<tenant ID>' -Scopes $scopes"
+      },
+      {
+        "Text": "Use the same tenant and account for Azure. Leave out this command for Entra only. With no Azure session, Maester skips MP.PRIVREC.1005.",
+        "Command": "Connect-AzAccount -Tenant '<tenant ID>'"
+      }
+    ],
+    "Notes": [
+      "The single-subscription procedure in docs/inventory.md checks all seven delegated permissions before collecting data. The quick start does not perform that check.",
+      "A token may have additional permissions. The inventory code makes no tenant changes."
+    ]
+  },
+  "Run": {
+    "Commands": [
+      {
+        "Text": "Run the inventory in the same PowerShell session. The report opens in your browser. The default Azure review discovers visible subscriptions in the selected tenant.",
+        "Command": "Invoke-Maester -Pack PRIVREC -SkipBuiltIn -SkipGraphConnect -ExcludeAffectedObjects"
+      }
+    ],
+    "Notes": [
+      "For one subscription, add -Config @{ GlobalSettings = @{ 'PRIVREC.AzureScopes' = @('/subscriptions/<subscription ID>') } }. Explicit targets use GET only. Automatic discovery can use a read-only Resource Graph query via POST.",
+      "Open What Maester found in each result. A skipped inventory carries no reconciliation verdict.",
+      "The first count covers active permanent paths. A null reference on a linked parent suggests creation outside PIM for an assigned role. An omitted Azure field can suggest this only for a direct permanent assignment with two verified links and complete, consistent reads. An omitted Entra field leaves the origin unknown. Review the coverage notes.",
+      "Load the approved CSV as PRIVREC.MandateCsv or pass JSON rows in PRIVREC.Mandates. Declare complete slices independently in PRIVREC.Coverage.",
+      "Mode is optional. Descendant scopes are excluded by default. Keep the report private and exclude the affected object index to protect hidden group IDs."
+    ]
+  },
+  "AppOnly": {
+    "Supported": false,
+    "Text": "This version targets delegated inventory runs."
+  },
+  "Links": [
+    {
+      "Text": "EntraOps checks",
+      "Url": "https://github.com/Cloud-Architekt/EntraOps-MaesterPack"
+    }
+  ],
+  "Support": {
+    "Tests": "https://github.com/julien-ly/maester-pack-privrec/issues",
+    "Pack": "https://github.com/julien-ly/maester-pack-privrec/issues"
+  }
+}

@@ -1,0 +1,44 @@
+name: A result looks wrong
+description: An account or a role is missing or should not be there, or a test gives a result you did not expect.
+body:
+  - type: markdown
+    attributes:
+      value: Mask tenant names, IDs, accounts, groups and Azure scopes in everything you paste. Never attach a report, a mandate file or a coverage file.
+  - type: input
+    id: test
+    attributes:
+      label: Test ID
+      placeholder: MP.PRIVREC.1001
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions of the pack and of Maester
+      placeholder: The pack version from Get-MtPack, and the Maester version
+    validations:
+      required: true
+  - type: input
+    id: tenant
+    attributes:
+      label: Licenses and connections
+      description: Microsoft Entra ID P1, P2 or none, and whether you connected Azure.
+      placeholder: P2, Graph and Azure
+  - type: textarea
+    id: result
+    attributes:
+      label: Result, masked
+      description: The message and one or two lines of the table are enough.
+    validations:
+      required: true
+  - type: textarea
+    id: portal
+    attributes:
+      label: What the portal shows, masked
+      description: The assignment as you see it in PIM, in the group or in Access control (IAM).
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and why
+    validations:
+      required: true

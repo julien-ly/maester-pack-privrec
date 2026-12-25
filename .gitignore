@@ -1,0 +1,11 @@
+# Keep tenant data, reference files and local Maester state outside distribution.
+/reports/
+/private/
+/out/
+/maester-config.json
+/maester-packs.lock.json
+/mandates.*
+/coverage.*
+/TestResults*
+*.log
+*.zip
