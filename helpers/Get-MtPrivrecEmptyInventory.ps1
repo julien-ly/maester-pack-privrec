@@ -7,13 +7,15 @@ function Get-MtPrivrecEmptyInventory {
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][ValidateSet('1001','1004','1005')][string] $Family)
 
+    # Directory assignment IDs in the path key are opaque and case-sensitive.
+    $comparer = if ($Family -eq '1001') { [StringComparer]::Ordinal } else { [StringComparer]::OrdinalIgnoreCase }
     [pscustomobject]@{
         Family   = $Family
         Paths    = [System.Collections.Generic.List[object]]::new()
         Problems = [System.Collections.Generic.List[object]]::new()
         HiddenGroupIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         ExcludedRoleIssues = @{}
-        Seen     = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        Seen     = [System.Collections.Generic.HashSet[string]]::new($comparer)
     }
 }
 

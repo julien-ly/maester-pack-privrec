@@ -1,4 +1,4 @@
-# PRIVREC 0.1.1 · Review one subscription and the Azure root
+# PRIVREC 0.2.0 · Review one subscription and the Azure root
 
 For a first inventory or an Entra-only run, use the [quick start](../README.md#quick-start). This procedure checks the seven delegated Graph permissions and limits Azure collection to one subscription. A second, optional pass reviews the root separately. Neither pass changes the tenant.
 
@@ -15,7 +15,7 @@ Six permissions serve the pack. Maester uses the seventh, `User.Read`, for the r
 | `PrivilegedAssignmentSchedule.Read.AzureADGroup` | 1001, 1004 and 1005 | Read [PIM group assignment instances](https://learn.microsoft.com/graph/api/privilegedaccessgroup-list-assignmentscheduleinstances?view=graph-rest-1.0) filtered by the current group. 1001 and 1005 check membership activation. 1004 also checks owner activation. Ordinary membership cannot establish the activation mode. |
 | `PrivilegedEligibilitySchedule.Read.AzureADGroup` | 1001, 1004 and 1005 | Read [PIM group eligibility instances](https://learn.microsoft.com/graph/api/privilegedaccessgroup-list-eligibilityscheduleinstances?view=graph-rest-1.0) for the same relationships. Activation evidence cannot identify eligible-only paths. Each PIM group endpoint requires its own least-privileged read scope. |
 | `User.ReadBasic.All` | 1001, 1004 and 1005 | Read [basic user properties](https://learn.microsoft.com/graph/permissions-reference#userreadbasicall) including UPNs on expanded principals and group relationships. 1005 also resolves [other users by ID](https://learn.microsoft.com/graph/api/user-get?view=graph-rest-1.0). `User.Read` alone covers the signed-in user. Missing labels fall back to object IDs. |
-| `Application.Read.All` | 1001, 1004 and 1005 | 1001 reads [service principal owners](https://learn.microsoft.com/graph/api/serviceprincipal-list-owners?view=graph-rest-1.0) and [application owners](https://learn.microsoft.com/graph/api/application-list-owners?view=graph-rest-1.0) as indirect controllers. 1004 can use service principal labels. 1005 resolves [service principals](https://learn.microsoft.com/graph/api/serviceprincipal-get?view=graph-rest-1.0) by ID. This is the least delegated read permission documented for those operations. Owner data is contextual. No credential or consent change. |
+| `Application.Read.All` | 1001, 1004 and 1005 | 1001 identifies [app registrations](https://learn.microsoft.com/graph/api/application-get?view=graph-rest-1.0) and [service principals](https://learn.microsoft.com/graph/api/serviceprincipal-get?view=graph-rest-1.0) by object ID. It reads [service principal owners](https://learn.microsoft.com/graph/api/serviceprincipal-list-owners?view=graph-rest-1.0) and [application owners](https://learn.microsoft.com/graph/api/application-list-owners?view=graph-rest-1.0) as indirect controllers. 1004 can use service principal labels. 1005 resolves service principals by ID. This is the least delegated read permission documented for those operations. Owner data is contextual. No credential or consent change. |
 | `User.Read` | Maester only | [Organization](https://learn.microsoft.com/graph/api/organization-list?view=graph-rest-1.0) returns ID, display name and verified domains with `User.Read`. This also supports [report branding](https://learn.microsoft.com/graph/api/organizationalbrandinglocalization-get?view=graph-rest-1.0). Full tenant details and licenses are outside the review. |
 
 The manifest lists the six collector permissions. A [Global Reader](https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#global-reader) at directory scope can read the group PIM data across groups. Check [PIM licensing](https://learn.microsoft.com/entra/id-governance/licensing-fundamentals) where applicable. When the service explicitly returns `AadPremiumLicenseRequired`, the test keeps ordinary assignments, notes the missing PIM data and can still compare mandates with no mode requirement. App-only runs are outside this guide.
@@ -113,6 +113,37 @@ Review **What Maester found** in the local report. Without mandates, normal resu
 The two role tests use the linked parent schedule's creation reference. A populated [Graph createdUsing](https://learn.microsoft.com/graph/api/resources/unifiedroleassignmentschedule?view=graph-rest-1.0) indicates PIM. A populated [ARM roleAssignmentScheduleRequestId](https://learn.microsoft.com/rest/api/authorization/role-assignment-schedules/list-for-scope?view=rest-authorization-2020-10-01) indicates a PIM request. The Azure **Access control (IAM)** page can create one too, so the field does not tell which page was used. Explicit null suggests an outside assignment for an assigned role. A null reference on an activation leaves its origin unknown. Omitted Graph fields, missing links and denied parent reads leave the origin unknown. A refusal to read origin alone does not affect the verdict. For an omitted Azure field, see the [rule for direct permanent assignments](azure.md). PRIVREC never reads request history, requests write permissions or treats a reference as evidence of approval.
 
 An administrator can assign an active role for a fixed period. A holder can also activate an eligible role. Activation by the holder has only been simulated.
+
+### Roles limited to one directory object
+
+In 1001, **Limited to** in the **Evidence** column identifies the object the role applies to.
+For example, `Limited to the app registration "Payroll".` identifies the registration as the scope of the role.
+An enterprise application called Payroll has a separate object ID. Copy **Original scope** (`entra:/<guid>`) for
+the exact object into your mandate. Never substitute the application (client) ID.
+
+For each distinct object ID, 1001 looks up the app registration, then the service principal, then the group.
+It tries the next type only after a 404. It omits the names of groups with hidden membership. If a lookup fails,
+use the ID in **Original scope**. A missing label alone does not affect the verdict.
+
+A role assignment can remain after its application is deleted. **Evidence** then says that the object was not found.
+The comparison with your mandates stays the same. Check whether the assignment is still needed.
+
+If a service principal holds an Entra role, check **Controller** rows for its owners and for anyone whose role,
+limited to the registration or the service principal, lets them change it. PRIVREC uses the shared `appId` to link
+the two objects for this purpose only. Actions under `applications.myOrganization` apply only to
+[single-tenant registrations](https://learn.microsoft.com/entra/identity/role-based-access-control/custom-available-permissions#update).
+A holder with an eligible role must activate it before using it. A group appears as one controller.
+The pack compares the group's own role and its members separately.
+
+### How 1001 matches active schedules
+
+When `roleAssignmentOriginId` identifies an assignment, the subject, role and original scope must also match.
+If the field is absent, PRIVREC uses those three values only when they identify a single assignment. If the ID
+is present but matches no assignment, the same fallback applies only to a role explicitly marked `isBuiltIn: false`.
+An unresolved match leaves the mode and origin unknown.
+
+A new assignment can appear in the role list before the PIM lists. In our lab, a new custom role took about five
+minutes. Until then, its mode is `Unknown`. Run the test again before you conclude.
 
 ## Separate root read
 

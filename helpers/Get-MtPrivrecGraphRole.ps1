@@ -9,17 +9,31 @@ function Get-MtPrivrecGraphRole {
     $sensitive = @(
         'microsoft.directory/applications/credentials/update'
         'microsoft.directory/applications/owners/update'
+        'microsoft.directory/applications.myOrganization/credentials/update'
+        'microsoft.directory/applications.myOrganization/owners/update'
+        'microsoft.directory/applications/allProperties/update'
+        'microsoft.directory/applications.myOrganization/allProperties/update'
+        # Also listed on the built-in Global Administrator role.
+        # https://learn.microsoft.com/entra/identity/role-based-access-control/permissions-reference#global-administrator
+        'microsoft.directory/applications/allProperties/allTasks'
         'microsoft.directory/servicePrincipals/credentials/update'
         'microsoft.directory/servicePrincipals/owners/update'
+        'microsoft.directory/servicePrincipals/allProperties/update'
+        'microsoft.directory/servicePrincipals/allProperties/allTasks'
         'microsoft.directory/roleAssignments/allProperties/allTasks'
         'microsoft.directory/roleDefinitions/allProperties/allTasks'
     )
     $actions = [Collections.Generic.List[string]]::new()
+    $unconditional = [Collections.Generic.List[string]]::new()
     $conditional = $false
     foreach ($permission in $Definition.rolePermissions) {
         if ($permission.condition) { $conditional = $true }
         foreach ($action in $permission.allowedResourceActions) {
-            if ($action -in $sensitive) { $actions.Add($action) }
+            if ($action -notin $sensitive) { continue }
+            $actions.Add($action)
+            if (!$permission.condition -and $action -notin $permission.excludedResourceActions) {
+                $unconditional.Add($action)
+            }
         }
     }
 
@@ -39,6 +53,8 @@ function Get-MtPrivrecGraphRole {
     }
     [pscustomobject]@{
         Name = $Definition.displayName
+        IsCustom = $Definition.isBuiltIn -is [bool] -and !$Definition.isBuiltIn
+        UnconditionalActions = $unconditional.ToArray()
         Classification = $classification
         Evidence = $evidence
     }

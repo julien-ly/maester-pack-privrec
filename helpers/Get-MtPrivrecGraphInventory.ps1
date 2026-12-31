@@ -13,7 +13,10 @@ function Get-MtPrivrecGraphInventory {
     $roles = @{}
     $groups = @{}
     $pendingGroups = [Collections.Generic.List[hashtable]]::new()
-    $supportedScope = '^/(administrativeUnits/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})?$'
+    $objects = @{}
+    $editors = @{}
+    $services = [Collections.Generic.List[hashtable]]::new()
+    $supportedScope = '^/(?:(?:administrativeUnits/)?(?!00000000-0000-0000-0000-000000000000)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})?$'
     # v1.0 omitted isPrivileged even with an explicit selection. Only this list uses beta.
     foreach ($definition in Get-MtPrivrecGraphCollection -Inventory $inventory -Uri 'roleManagement/directory/roleDefinitions' -ApiVersion beta) {
         $roles[$definition.id] = Get-MtPrivrecGraphRole -Definition $definition
@@ -28,7 +31,9 @@ function Get-MtPrivrecGraphInventory {
     $parents = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
     $grantCounts = @{}
     if ($Family -eq '1001') {
+        $assignmentIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         foreach ($assignment in $assignments) {
+            $null = $assignmentIds.Add($assignment.id)
             $tuple = "$($assignment.principalId)|$($assignment.roleDefinitionId)|$($assignment.directoryScopeId)"
             $grantCounts[$tuple]++
         }
@@ -37,10 +42,11 @@ function Get-MtPrivrecGraphInventory {
         $instancesComplete = -not ($inventory.Problems | Select-Object -Skip $before | Where-Object Kind -NE 'Note')
         foreach ($instance in $current) {
             $row = $instance.Row
+            if ($row.appScopeId) { continue }
             $tuple = "$($instance.Subject)|$($row.roleDefinitionId)|$($row.directoryScopeId)"
             # A current direct instance is a cross-check, never a substitute for a grant.
             if ($assignmentsComplete -and $instancesComplete -and !$grantCounts.ContainsKey($tuple) -and
-                $roles[$row.roleDefinitionId].Classification -eq 'Privileged' -and !$row.appScopeId -and
+                $roles[$row.roleDefinitionId].Classification -eq 'Privileged' -and
                 $row.directoryScopeId -match $supportedScope) {
                 Add-MtPrivrecProblem -Inventory $inventory -Kind Ambiguous -Scope "entra:$($row.directoryScopeId)" -Right "entra:$($row.roleDefinitionId)" -Message 'A current schedule has no matching role assignment. Run the test again, then check this role.'
             }
@@ -87,7 +93,7 @@ function Get-MtPrivrecGraphInventory {
             $issue = if (!$principal -or !$role) {
                 @{ Kind = 'Error'; Message = 'A role assignment or eligibility has an unresolved definition or principal.' }
             } elseif ($item.appScopeId -or $item.directoryScopeId -notmatch $supportedScope) {
-                @{ Kind = 'Excluded'; ExcludedRoleRow = $true; Message = 'This role is assigned on a single object. Version 0.1 covers the tenant and administrative units only.' }
+                @{ Kind = 'Excluded'; ExcludedRoleRow = $true; Message = 'This role is assigned at a scope that this version does not read.' }
             } elseif ($role.Classification -ne 'Privileged' -or $item.condition) {
                 $cause = if ($item.condition -or $role.Classification -eq 'Conditional') {
                     'A role permission or assignment has a condition.'
@@ -134,11 +140,17 @@ function Get-MtPrivrecGraphInventory {
                 $mode = 'Eligible'
                 $pim = 'Managed'
             } elseif ($instances.ContainsKey($tuple)) {
-                # When the instance omits its origin id, its tuple must refer
-                # to a single assignment. Never reuse that instance across grants.
+                # Graph can return different opaque IDs for the same custom role.
+                # An ID that points to any known assignment must match exactly.
                 $matching = @($instances[$tuple] | Where-Object {
-                    if ($_.Row.roleAssignmentOriginId) { $_.Row.roleAssignmentOriginId -ceq $item.id }
-                    else { $grantCounts[$tuple] -eq 1 }
+                    $origin = $_.Row.roleAssignmentOriginId
+                    if (!$origin) { $grantCounts[$tuple] -eq 1 }
+                    elseif ($origin -is [string] -and $assignmentIds.Contains($origin)) {
+                        [string]::Equals($origin, $item.id, [StringComparison]::Ordinal)
+                    } else {
+                        $role.IsCustom -and $grantCounts[$tuple] -eq 1 -and
+                            $origin -is [string] -and ![string]::IsNullOrWhiteSpace($origin)
+                    }
                 })
                 $modes = @($matching.Mode | Sort-Object -Unique)
                 if ($modes.Count -eq 1) {
@@ -160,6 +172,17 @@ function Get-MtPrivrecGraphInventory {
 
             $grant = @{ Inventory = $inventory; Right = $right; Scope = $scope; RoleName = $role.Name; Mode = $mode }
             if ($Family -eq '1001') {
+                $target = $null
+                # Only a single-object directory scope needs a label. The scope
+                # used for matching, grouping and result IDs stays unchanged.
+                if ($item.directoryScopeId -match '^/([^/]+)$') {
+                    $objectId = $Matches[1]
+                    if (!$objects.ContainsKey($objectId)) {
+                        $objects[$objectId] = Get-MtPrivrecGraphTarget -Inventory $inventory -Id $objectId
+                    }
+                    $target = $objects[$objectId]
+                    $evidence = $evidence.TrimEnd('.') + '. ' + $target.Evidence
+                }
                 $direct = @{
                     Subject = $subject
                     SubjectType = $principal.SubjectType
@@ -170,8 +193,13 @@ function Get-MtPrivrecGraphInventory {
                     Evidence = $evidence
                 }
                 Add-MtPrivrecPath @grant @direct
+                # Only the holder is a controller. Members reached through this
+                # grant are reported separately for the limited role itself.
+                if ($target.AppId -and $principal.SubjectType -ne 'Unknown') {
+                    Add-MtPrivrecGraphEditor -Editors $editors -Target $target -Role $role -Holder $direct -Scope $scope -Mode $mode
+                }
                 if ($principal.SubjectType -eq 'ServicePrincipal') {
-                    Get-MtPrivrecGraphController -Inventory $inventory -Principal $principal -Scope $scope -Right $right -RoleName $role.Name
+                    $services.Add(@{ Principal = $principal; Scope = $scope; Right = $right; RoleName = $role.Name })
                 }
             }
             if ($principal.SubjectType -ne 'Group') { continue }
@@ -228,6 +256,11 @@ function Get-MtPrivrecGraphInventory {
             }
         }
     }
+    # Resolve links only after reading both active and eligible assignments.
+    foreach ($service in $services) {
+        Get-MtPrivrecGraphController -Inventory $inventory -Editors $editors -Objects $objects @service
+    }
+
     # A different privileged role can establish the same group's relationships.
     # Resolve this after processing both active and eligible holders, in either order.
     foreach ($issue in $pendingGroups) {

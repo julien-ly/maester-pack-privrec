@@ -59,7 +59,7 @@ function Get-MtPrivrecResult {
             $names[$path.Subject] = [pscustomobject]$person
         }
         if ($path.State -eq 'Controller') {
-            $finding = 'Indirect control only. This path does not give the owner the role.'
+            $finding = 'Indirect control only. This path does not give this identity the role.'
         } elseif ($hasReference) {
             $decision = Test-MtPrivrecMandate -Reference $Data.Reference -Path $path
             $outcomes.Add($decision.Verdict)

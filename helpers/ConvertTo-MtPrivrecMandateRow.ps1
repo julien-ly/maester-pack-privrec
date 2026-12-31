@@ -89,7 +89,7 @@ function ConvertTo-MtPrivrecMandateRow {
     }
     $descendants = $fields['Descendants'] -eq 'true'
     $validScope = switch ($family) {
-        '1001' { $scope -match "^entra:/(administrativeUnits/$id)?$" }
+        '1001' { $scope -match "^entra:/(?:(?:administrativeUnits/)?$id)?$" }
         '1004' { $scope -match "^group:$id$" }
         '1005' {
             # A resource ID consists of provider namespaces and type/name pairs.
